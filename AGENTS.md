@@ -104,10 +104,6 @@ python scripts/fetch_rakuten_names_only.py  # Fetch 3,037 products from Rakuten
 AWS_PROFILE=dev python scripts/extract_whiskey_names_claude_sonnet.py --input-file rakuten_product_names_*.json  # Extract with AI
 AWS_PROFILE=dev python scripts/insert_whiskeys_to_dynamodb.py scripts/catalog/extracted_expressions.json --target dev  # Insert to verified dev
 
-# Legacy method (archived)
-python scripts/fetch_whiskey_data.py --mode fetch --whiskeys 100
-python scripts/fetch_whiskey_data.py --mode process --file raw_whiskey_data_YYYYMMDD_HHMMSS.json
-
 # Check DynamoDB data
 PAGER=cat AWS_PROFILE=dev aws dynamodb scan --table-name WhiskeySearch-dev --select COUNT
 PAGER=cat AWS_PROFILE=prd aws dynamodb scan --table-name WhiskeySearch-prd --select COUNT  # Production
@@ -280,8 +276,9 @@ Lambda レイヤとして各関数に付く。**同じことを各 Lambda で再
 - `frontend/layouts/default.vue`: Main layout with auth handling
 
 ### Data Processing
-- `scripts/fetch_whiskey_data.py`: External API data fetching and translation
-- `raw_whiskey_data_*.json`: Processed whiskey data files
+- `scripts/fetch_rakuten_names_only.py`: 楽天市場 API から商品名を取得
+- `scripts/extract_whiskey_names_claude_sonnet.py`: Bedrock で銘柄を抽出
+- `scripts/insert_whiskeys_to_dynamodb.py`: 抽出結果を DynamoDB に投入
 
 ### Infrastructure
 - `infra/lib/whiskey-infra-stack.ts`: Main CDK stack definition
@@ -289,32 +286,23 @@ Lambda レイヤとして各関数に付く。**同じことを各 Lambda で再
 
 ## Development Principles
 
-### NEVER（絶対禁止）:
-- NEVER: パスワードやAPIキーをハードコーディングしない
-- NEVER: ユーザーの確認なしにデータを削除しない
-- NEVER: テストなしで本番環境にデプロイしない
-- **NEVER: 高額なAWSリソースを使用しない**
+- パスワードやAPIキーをハードコーディングしない
+- ユーザーの確認なしにデータを削除しない
+- テストなしで本番環境にデプロイしない
+- 高額なAWSリソースを使用しない
   - **NAT Gateway** (月額$30-45+) - 絶対に作成禁止
   - **Application Load Balancer (ALB)** (月額$16-25+) - 絶対に作成禁止
   - **EC2インスタンス** (月額$10-100+) - 絶対に作成禁止
   - **ECS Fargate** (月額$15-50+) - 絶対に作成禁止
   - **RDS** (月額$20-200+) - 絶対に作成禁止
-
-### YOU MUST（必須事項）：
-- YOU MUST: すべての公開APIにドキュメントを記載
-- YOU MUST: エラーハンドリングを実装
-- YOU MUST: 変更前に既存テストが通ることを確認
-- YOU MUST: 生成したコードの動作原理を説明できること
-- **YOU MUST: 日本語検索時は適切なURLエンコーディングを使用**
-
-### IMPORTANT（重要事項）：
-- IMPORTANT: パフォーマンスへの影響を考慮
-- IMPORTANT: 後方互換性を維持
-- IMPORTANT: セキュリティベストプラクティスに従う
-- IMPORTANT: 既にIaCでコード化されているインフラのリソースを変更する際はawsコマンドではなくIaCを使用する
-- IMPORTANT: 既存のAWSリソースをCDKにインポートするのは禁止。常に新しいリソースを作成すること
-- **IMPORTANT: 蒸留所検索機能は削除済み。名前のみの検索に特化**
-- **IMPORTANT: 費用最適化されたアーキテクチャを維持する**
+- すべての公開APIにドキュメントを記載する
+- 変更前に既存テストが通ることを確認する
+- 日本語検索時は適切なURLエンコーディングを使用する
+- 後方互換性を維持する
+- 既にIaCでコード化されているインフラのリソースを変更する際はawsコマンドではなくIaCを使用する
+- 既存のAWSリソースをCDKにインポートするのは禁止。常に新しいリソースを作成すること
+- 検索の対象は銘柄名だけにする
+- 費用最適化されたアーキテクチャを維持する
   - **使用推奨**: Lambda, API Gateway, S3, CloudFront, DynamoDB, Cognito
   - **VPC設定**: natGateways: 0 を維持（Lambdaは常にVPC外で実行）
 
