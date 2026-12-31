@@ -925,16 +925,16 @@ describe('split stacks', () => {
   test('observability stack creates availability alarms and sends every alarm to Tokyo SNS', () => {
     const app = new cdk.App();
     const errorAlarmFunctionNames = [
-      'drink-log-analyze-dev',
-      'drink-log-places-dev',
+      'drink-log-analyze-prd',
+      'drink-log-places-prd',
     ];
     const stack = new ObservabilityStack(app, 'Observability', {
-      env: { account: DEV_ACCOUNT, region: 'ap-northeast-1' },
-      environment: 'dev',
-      notificationTopicArn: `arn:aws:sns:ap-northeast-1:${DEV_ACCOUNT}:alerts`,
-      imagesBucketName: `whiskey-images-dev-${DEV_ACCOUNT}`,
-      reconcilerFunctionName: 'drink-log-reconciler-dev',
-      restApiName: 'whiskey-api-dev',
+      env: { account: PRD_ACCOUNT, region: 'ap-northeast-1' },
+      environment: 'prd',
+      notificationTopicArn: `arn:aws:sns:ap-northeast-1:${PRD_ACCOUNT}:alerts`,
+      imagesBucketName: `whiskey-images-prd-${PRD_ACCOUNT}`,
+      reconcilerFunctionName: 'drink-log-reconciler-prd',
+      restApiName: 'whiskey-api-prd',
       errorAlarmFunctionNames,
     });
     const synthesized = Template.fromStack(stack).toJSON() as Synthesized & { templateFile?: string };
@@ -953,7 +953,7 @@ describe('split stacks', () => {
         Namespace: 'AWS/S3',
         TreatMissingData: 'notBreaching',
         Dimensions: expect.arrayContaining([
-          { Name: 'BucketName', Value: `whiskey-images-dev-${DEV_ACCOUNT}` },
+          { Name: 'BucketName', Value: `whiskey-images-prd-${PRD_ACCOUNT}` },
           { Name: 'FilterId', Value: 'tmp' },
         ]),
       }),
@@ -970,31 +970,31 @@ describe('split stacks', () => {
         Namespace: 'AWS/Lambda',
         Threshold: 1,
         TreatMissingData: 'notBreaching',
-        Dimensions: [{ Name: 'FunctionName', Value: 'drink-log-reconciler-dev' }],
+        Dimensions: [{ Name: 'FunctionName', Value: 'drink-log-reconciler-prd' }],
       }),
     ]));
     expect(alarms).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        AlarmName: 'whiskey-dev-tmp-post-requests-high',
+        AlarmName: 'whiskey-prd-tmp-post-requests-high',
         Threshold: 300,
       }),
       expect.objectContaining({
-        AlarmName: 'whiskey-dev-logs-get-requests-high',
+        AlarmName: 'whiskey-prd-logs-get-requests-high',
         Threshold: 2000,
       }),
       expect.objectContaining({
-        AlarmName: 'whiskey-dev-drink-log-reconciler-errors',
+        AlarmName: 'whiskey-prd-drink-log-reconciler-errors',
         Threshold: 1,
       }),
       expect.objectContaining({
-        AlarmName: 'whiskey-dev-api-5xx-high',
+        AlarmName: 'whiskey-prd-api-5xx-high',
         MetricName: '5XXError',
         Namespace: 'AWS/ApiGateway',
         Threshold: 5,
-        Dimensions: [{ Name: 'ApiName', Value: 'whiskey-api-dev' }],
+        Dimensions: [{ Name: 'ApiName', Value: 'whiskey-api-prd' }],
       }),
       expect.objectContaining({
-        AlarmName: 'whiskey-dev-lambda-throttles',
+        AlarmName: 'whiskey-prd-lambda-throttles',
         MetricName: 'Throttles',
         Namespace: 'AWS/Lambda',
         Threshold: 1,
@@ -1002,7 +1002,7 @@ describe('split stacks', () => {
     ]));
 
     const lambdaErrorsAlarms = alarms.filter((alarm) =>
-      alarm.AlarmName.startsWith('whiskey-dev-lambda-errors-'));
+      alarm.AlarmName.startsWith('whiskey-prd-lambda-errors-'));
     expect(lambdaErrorsAlarms).toHaveLength(errorAlarmFunctionNames.length);
     expect(lambdaErrorsAlarms.map((alarm) => alarm.Dimensions[0].Value).sort())
       .toEqual([...errorAlarmFunctionNames].sort());
@@ -1010,7 +1010,7 @@ describe('split stacks', () => {
       alarm.MetricName === 'Errors' && alarm.Threshold === 3)).toBe(true);
 
     const lambdaThrottlesAlarms = alarms.filter((alarm) =>
-      alarm.AlarmName === 'whiskey-dev-lambda-throttles');
+      alarm.AlarmName === 'whiskey-prd-lambda-throttles');
     expect(lambdaThrottlesAlarms).toHaveLength(1);
     expect(lambdaThrottlesAlarms[0].Dimensions).toBeUndefined();
 
@@ -1020,7 +1020,7 @@ describe('split stacks', () => {
 
     for (const alarm of alarms) {
       expect(alarm.AlarmActions).toEqual([
-        `arn:aws:sns:ap-northeast-1:${DEV_ACCOUNT}:alerts`,
+        `arn:aws:sns:ap-northeast-1:${PRD_ACCOUNT}:alerts`,
       ]);
     }
   });
@@ -1087,6 +1087,11 @@ function synthesizeApplication(environment: 'dev' | 'prd') {
 describe('application builder environment wiring', () => {
   const prd = synthesizeApplication('prd');
   const dev = synthesizeApplication('dev');
+
+  test('dev has no alarms', () => {
+    // The CLI adds CDKMetadata at deploy time, so the stack itself is still valid.
+    expect(dev.observability.Resources ?? {}).toEqual({});
+  });
 
   test('prd wires the apex zone, dev trust, and production application stacks', () => {
     const delegationRoles = resourcesOf(prd.dns, 'AWS::IAM::Role')
