@@ -76,7 +76,7 @@ options: --diff --diff-only --no-confirm --destroy
 | `--cert` | `WhiskeyCertificate-<Env>`（us-east-1 証明書） |
 | `--base` | `WhiskeyApp-<Env>`（テーブル・Lambda・API GW・Cognito・S3・CloudFront） |
 | `--notifications` | `WhiskeyNotifications`(us-east-1 Budgets) + `-Tokyo`(アラーム用トピック)。SSM `/whiskey/notifications/email` を両リージョンに要求 |
-| `--observability` | `WhiskeyObservability-<Env>`（S3/リコンサイラのアラーム。**base + notifications-Tokyo の後**にデプロイ） |
+| `--observability` | `WhiskeyObservability-<Env>`（S3/リコンサイラなどのアラーム。dev では費用を抑えるため作らない。**base + notifications-Tokyo の後**にデプロイ） |
 | `--frontend` | スタック出力 → `.env` 生成 → `generate` → `s3 sync --delete` → CloudFront invalidation |
 | `--ci-roles` | `WhiskeyGithubDeploy-<Env>`（`cdk-deploy.yml` 用の plan / deploy ロール。dev・prd とも可、termination protection、`--destroy` 不可。ワークフローの認証情報では適用できない） |
 

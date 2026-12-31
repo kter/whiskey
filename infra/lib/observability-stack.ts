@@ -23,6 +23,10 @@ export class ObservabilityStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: ObservabilityStackProps) {
     super(scope, id, props);
 
+    // Alarm metrics cost $0.10 a month each and nobody is on call for dev. The stack
+    // stays, without alarms, so every deployment target works in both environments.
+    if (props.environment === 'dev') return;
+
     const topic = sns.Topic.fromTopicArn(this, 'TokyoNotificationsTopic', props.notificationTopicArn);
     const action = new cloudwatchActions.SnsAction(topic);
     const fiveMinuteMetric = (
